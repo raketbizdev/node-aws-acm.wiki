@@ -64,4 +64,51 @@ httpsServer.listen(443, () => {
   console.log(`Server listening on port 443 with SSL/TLS certificate for ${domainName}`);
 });
 ```
+Here's the complete code:
+```javascript
+import { readFileSync } from "fs";
+import { createServer } from "https";
+import ACMAutoConnect from "node-aws-acm";
+import { Server } from "socket.io";
 
+const acm = new ACMAutoConnect();
+const domainName = "example.com"; // Replace with your domain name
+
+(async () => {
+  const certificates = await acm.listCertificates();
+  const targetCertificate = certificates.find(cert => cert.DomainName === domainName);
+
+  if (!targetCertificate) {
+    console.error(`No certificate found for the domain: ${domainName}`);
+    return;
+  }
+
+  // Create the HTTPS server with the SSL/TLS certificate
+  const httpsServer = createServer({
+    key: targetCertificate.PrivateKey,
+    cert: targetCertificate.Certificate,
+    ca: targetCertificate.CertificateChain
+  });
+
+  // Initialize a new socket.io server with the HTTPS server
+  const io = new Server(httpsServer);
+
+  // Handle socket connections and events
+  io.on("connection", (socket) => {
+    console.log(`New socket connection: ${socket.id}`);
+
+    socket.on("message", (data) => {
+      console.log(`Received message from ${socket.id}: ${data}`);
+      io.emit("message", `Socket ${socket.id}: ${data}`);
+    });
+
+    socket.on("disconnect", () => {
+      console.log(`Socket disconnected: ${socket.id}`);
+    });
+  });
+
+  // Start the HTTPS server and listen for connections
+httpsServer.listen(443, () => {
+  console.log(`Server listening on port 443 with SSL/TLS certificate for ${domainName}`);
+});
+```
